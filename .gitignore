@@ -1,33 +1,41 @@
-HELP.md
+# Java / Maven
 target/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+*.log
+*.class
 
-### STS ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
+# Node / Angular
+node_modules/
+dist/
+.angular/
+tmp/
+out-tsc/
+coverage/
+npm-debug.log*
 
-### IntelliJ IDEA ###
-.idea
-*.iws
-*.iml
-*.ipr
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
+# Kotlin / Android / Gradle
+.gradle/
 build/
-!**/src/main/**/build/
-!**/src/test/**/build/
+local.properties
+*.apk
+*.aab
 
-### VS Code ###
-.vscode/
+# IDEs & Editors
+.idea/
+*.iml
+*.iws
+*.ipr
+.classpath
+.project
+.settings/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db

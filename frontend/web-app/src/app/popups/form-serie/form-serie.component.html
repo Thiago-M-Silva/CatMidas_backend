@@ -1,0 +1,83 @@
+<button mat-raised-button (click)="fechar()" class="fechar" color="warn">X</button>
+
+<form>
+    <p>Digite o nome da serie:</p>
+    <mat-form-field appearance="fill" class="inputText">
+        <mat-label>Digite o nome da serie</mat-label>
+        <input matInput [(ngModel)]="Serie.nome" name="nome">
+    </mat-form-field>
+
+    <p>Digite o nome do autor:</p>
+    <mat-form-field appearance="fill" class="inputText">
+        <mat-label>Digite o autor:</mat-label>
+        <input matInput [(ngModel)]="Serie.autor" name="autor">
+    </mat-form-field>
+
+    <p>Digite a descricao:</p>
+    <mat-form-field appearance="fill" class="inputText">
+        <mat-label>Digite a descricao:</mat-label>
+        <input matInput [(ngModel)]="Serie.descricao" name="descricao">
+    </mat-form-field>
+
+    <p>Digite onde pode ser encontrada: <br>(nome do serviço de streaming ou site alternativo)</p>
+    <mat-form-field appearance="fill" class="inputText">
+        <mat-label>Site onde pode ser encontrada</mat-label>
+        <input matInput [(ngModel)]="Serie.disponibilidade" name="disponibilidade">
+    </mat-form-field>
+
+    <p>Digite o nome do estudio</p>
+    <mat-form-field appearance="fill" class="inputText">
+        <mat-label>Nome do estudio</mat-label>
+        <input matInput [(ngModel)]="Serie.estudio" name="estudio">
+    </mat-form-field>
+
+    <!-- checkbox ou lista de opcoes talvez agrupar com o proximo -->
+    <div class="checkbox">
+        <div class="status">
+            <p>Está em lançamento ou finalizado:</p>
+            <mat-radio-group [(ngModel)]="Serie.status" name="status">
+                <mat-radio-button value="Lancamento">Lançamento</mat-radio-button>
+                <mat-radio-button value="Finalizado">Finalizado</mat-radio-button>
+            </mat-radio-group>
+        </div>
+
+        <!-- checkbox ou lista de opcoes -->
+        <div class="visto">
+            <p>Já assistiu ou não:</p>
+            <mat-radio-group [(ngModel)]="Serie.statusVisto" name="statusVisto">
+                <mat-radio-button value="vi" >Já assisti</mat-radio-button>
+                <mat-radio-button value="nvi" >Não assisti</mat-radio-button>
+                <mat-radio-button value="verei" >Ainda Assistirei</mat-radio-button>
+            </mat-radio-group>
+        </div>
+    </div>
+
+    <div class="numero">
+        <div class="maxEps">
+            <p>Quantas episodios tem?</p>
+            <mat-form-field appearance="fill">
+                <mat-label>Numero de episodios</mat-label>
+                <input mat-input type="number" [(ngModel)]="Serie.maxEps" name="maxEps">
+            </mat-form-field>
+        </div>
+
+        <div class="temps">
+            <p>Quantas temporadas tem?</p>
+            <mat-form-field appearance="fill">
+                <mat-label>Numero de temporadas</mat-label>
+                <input mat-input type="number" [(ngModel)]="Serie.temps" name="temps">
+            </mat-form-field>
+        </div>
+        
+        <!-- data -->
+        <div class="data">
+            <p>Quando a serie lancou?</p>
+            <mat-form-field appearance="fill">
+                <mat-label>Data de lancamento</mat-label>
+                <input matInput type="date" [(ngModel)]="Serie.dtLancamento" name="dtLancamento">
+            </mat-form-field>
+        </div>
+    </div>
+</form>
+
+<button mat-raised-button (click)="enviaDados()" class="envio"> Enviar </button>
