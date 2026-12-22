@@ -1,0 +1,27 @@
+# Git & metadata
+.git
+.gitignore
+.github
+docs
+
+# Backend build outputs
+backend/target
+**/target
+
+# Frontend dependencies & build outputs
+frontend/web-app/node_modules
+frontend/web-app/dist
+frontend/web-app/.angular
+**/node_modules
+**/dist
+**/.angular
+
+# Mobile app (not built in web/backend Docker images)
+frontend/mobile-app
+
+# IDEs, logs & local env
+.idea
+.vscode
+*.log
+.env
+.env.*

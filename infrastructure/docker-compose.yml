@@ -1,37 +1,61 @@
 services:
   postgres:
-    image: postgres:latest
-    container_name: postgres-db
+    image: postgres:17-alpine
+    container_name: catmidas-postgres
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: admin
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
-      - catmidas-bd
+      - catmidas-net
+    restart: unless-stopped
 
-  catalogo:
+  backend:
     build:
-      context: ../backend/catmidas-backend
-      dockerfile: ../../infrastructure/docker/backend.Dockerfile
-    image: catalogo
-    container_name: catalogo-container
+      context: ..
+      dockerfile: infrastructure/docker/backend.Dockerfile
+    image: catmidas-backend:latest
+    container_name: catmidas-backend
     ports:
-      - "8080:8080"
+      - "${BACKEND_PORT:-8080}:8080"
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-db:5432/postgres
-      - SPRING_DATASOURCE_USERNAME=postgres
-      - SPRING_DATASOURCE_PASSWORD=admin
-      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-postgres}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-admin}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: ${SPRING_JPA_HIBERNATE_DDL_AUTO:-update}
     networks:
-      - catmidas-bd
+      - catmidas-net
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: infrastructure/docker/frontend.Dockerfile
+    image: catmidas-web:latest
+    container_name: catmidas-web
+    ports:
+      - "${FRONTEND_PORT:-4200}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - catmidas-net
+    restart: unless-stopped
 
 networks:
-  catmidas-bd:
+  catmidas-net:
     driver: bridge
 
 volumes:
