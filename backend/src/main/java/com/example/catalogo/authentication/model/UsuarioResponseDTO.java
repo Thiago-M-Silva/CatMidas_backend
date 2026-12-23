@@ -1,11 +1,12 @@
 package com.example.catalogo.authentication.model;
 
-public record UsuarioResponseDTO(Long id, String Nome, UserRoles userRoles, String login, String senha) {
-    public UsuarioResponseDTO(Usuario usuario){
-        this(usuario.getId(),
-                usuario.getNome(),
-                usuario.getRole(),
-                usuario.getLogin(),
-                usuario.getSenha());
+public record UsuarioResponseDTO(Long id, String nome, UserRoles userRoles, String login) {
+    public UsuarioResponseDTO(User user) {
+        this(
+                user.getId(),
+                user.getPublicUsername(),
+                user.getRole(),
+                user.getEmail()
+        );
     }
 }
