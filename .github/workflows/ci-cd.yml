@@ -1,0 +1,311 @@
+name: CI/CD
+
+on:
+  pull_request:
+    branches:
+      - master
+      - main
+      - develop
+
+  push:
+    branches:
+      - master
+      - main
+      - develop
+
+concurrency:
+  group: catmidas-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: docker.io
+  BACKEND_IMAGE_NAME: catmidas-backend
+  FRONTEND_IMAGE_NAME: catmidas-web
+  VPS_HOST: "131.137.131.63"
+
+jobs:
+
+  # ========================================
+  # CI - Frontend (Angular)
+  # ========================================
+  frontend:
+    name: Frontend Build (Angular)
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        working-directory: frontend/web-app
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/web-app/package-lock.json
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Compilar aplicação Angular (produção)
+        run: npm run build
+
+  # ========================================
+  # CI - Backend (Spring Boot + Modulith)
+  # ========================================
+  backend:
+    name: Backend Tests, Package & Security Scan
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Executar testes e empacotar aplicação
+        run: mvn -B verify
+
+      - name: Scan de vulnerabilidades em dependências (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
+  # ========================================
+  # Docker Hub & Container Scan
+  # ========================================
+  publish:
+    name: Publicar ${{ matrix.service }} no Docker Hub
+    needs: [frontend, backend]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: backend
+            dockerfile: infrastructure/docker/backend.Dockerfile
+            image_name: catmidas-backend
+          - service: frontend
+            dockerfile: infrastructure/docker/frontend.Dockerfile
+            image_name: catmidas-web
+
+    env:
+      IMAGE_REF: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.image_name }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar emulação para ARM64
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login no Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Definir tags da imagem
+        id: meta
+        shell: bash
+        run: |
+          {
+            echo "tags<<EOF"
+            echo "${IMAGE_REF}:${GITHUB_SHA}"
+            echo "${IMAGE_REF}:${GITHUB_REF_NAME}"
+            if [ "${GITHUB_REF}" = "refs/heads/main" ] || [ "${GITHUB_REF}" = "refs/heads/master" ]; then
+              echo "${IMAGE_REF}:latest"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build e Push (${{ matrix.service }})
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          platforms: linux/amd64,linux/arm64
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+          tags: ${{ steps.meta.outputs.tags }}
+
+      - name: Scan da imagem Docker (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE_REF }}:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
+  # ========================================
+  # Deploy na VPS com Healthcheck & Rollback
+  # ========================================
+  deploy:
+    name: Deploy na VPS
+    needs: publish
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    environment: production
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Copiar docker-compose.yml para a VPS
+        uses: appleboy/scp-action@v1.0.0
+        with:
+          host: ${{ secrets.VPS_HOST || env.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          port: ${{ secrets.VPS_SSH_PORT || '22' }}
+          source: infrastructure/docker-compose.yml
+          target: ${{ secrets.VPS_DEPLOY_PATH }}
+          strip_components: 1
+
+      - name: Atualizar containers com verificação de saúde e rollback
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          BACKEND_IMAGE: ${{ env.REGISTRY }}/${{ secrets.DOCKERHUB_USERNAME }}/${{ env.BACKEND_IMAGE_NAME }}:${{ github.sha }}
+          FRONTEND_IMAGE: ${{ env.REGISTRY }}/${{ secrets.DOCKERHUB_USERNAME }}/${{ env.FRONTEND_IMAGE_NAME }}:${{ github.sha }}
+          REMOTE_SERVER_IP: ${{ secrets.VPS_HOST || env.VPS_HOST }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          VPS_DEPLOY_PATH: ${{ secrets.VPS_DEPLOY_PATH }}
+        with:
+          host: ${{ secrets.VPS_HOST || env.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          port: ${{ secrets.VPS_SSH_PORT || '22' }}
+          envs: BACKEND_IMAGE,FRONTEND_IMAGE,REMOTE_SERVER_IP,DOCKERHUB_USERNAME,DOCKERHUB_TOKEN,VPS_DEPLOY_PATH
+          script: |
+            set -euo pipefail
+
+            echo "Iniciando deploy em ${REMOTE_SERVER_IP}"
+            echo "  BACKEND_IMAGE=${BACKEND_IMAGE}"
+            echo "  FRONTEND_IMAGE=${FRONTEND_IMAGE}"
+
+            if [ -z "$BACKEND_IMAGE" ] || [ -z "$FRONTEND_IMAGE" ] || [ -z "$VPS_DEPLOY_PATH" ]; then
+              echo "ERRO: Variáveis obrigatórias de deploy estão vazias!"
+              exit 1
+            fi
+
+            cd "$VPS_DEPLOY_PATH"
+
+            TMP_DOCKER_CONFIG=$(mktemp -d)
+            trap 'rm -rf "$TMP_DOCKER_CONFIG"' EXIT
+            export DOCKER_CONFIG="$TMP_DOCKER_CONFIG"
+
+            if [ -n "${DOCKERHUB_USERNAME:-}" ] && [ -n "${DOCKERHUB_TOKEN:-}" ]; then
+              printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+            fi
+
+            PREVIOUS_BACKEND_IMAGE=""
+            if [ -f .last_deployed_backend_image ]; then
+              PREVIOUS_BACKEND_IMAGE=$(tr -d '\r[:space:]' < .last_deployed_backend_image)
+            fi
+
+            PREVIOUS_FRONTEND_IMAGE=""
+            if [ -f .last_deployed_frontend_image ]; then
+              PREVIOUS_FRONTEND_IMAGE=$(tr -d '\r[:space:]' < .last_deployed_frontend_image)
+            fi
+
+            BACKEND_PORT_VAL=$(grep -E '^BACKEND_PORT=' .env 2>/dev/null | tail -n 1 | cut -d '=' -f2- | tr -d '\r[:space:]' || true)
+            BACKEND_PORT_VAL=${BACKEND_PORT_VAL:-8080}
+
+            FRONTEND_PORT_VAL=$(grep -E '^FRONTEND_PORT=' .env 2>/dev/null | tail -n 1 | cut -d '=' -f2- | tr -d '\r[:space:]' || true)
+            FRONTEND_PORT_VAL=${FRONTEND_PORT_VAL:-4200}
+
+            export BACKEND_IMAGE="$BACKEND_IMAGE"
+            export FRONTEND_IMAGE="$FRONTEND_IMAGE"
+
+            docker compose pull backend frontend
+
+            UP_OK=true
+            if ! docker compose up -d --no-build --remove-orphans; then
+              UP_OK=false
+            fi
+
+            BACKEND_READY=false
+            FRONTEND_READY=false
+
+            if [ "$UP_OK" = "true" ]; then
+              echo "Aguardando saúde do backend em http://127.0.0.1:${BACKEND_PORT_VAL}/actuator/health ..."
+              for i in $(seq 1 24); do
+                if curl -fsS "http://127.0.0.1:${BACKEND_PORT_VAL}/actuator/health" >/dev/null 2>&1; then
+                  BACKEND_READY=true
+                  break
+                fi
+                sleep 5
+              done
+            fi
+
+            if [ "$BACKEND_READY" = "true" ]; then
+              echo "Aguardando disponibilidade do frontend em http://127.0.0.1:${FRONTEND_PORT_VAL}/ ..."
+              for i in $(seq 1 12); do
+                if curl -fsS "http://127.0.0.1:${FRONTEND_PORT_VAL}/" >/dev/null 2>&1; then
+                  FRONTEND_READY=true
+                  break
+                fi
+                sleep 5
+              done
+            fi
+
+            if [ "$UP_OK" != "true" ] || [ "$BACKEND_READY" != "true" ] || [ "$FRONTEND_READY" != "true" ]; then
+              echo "ERRO: Verificação pós-deploy falhou (UP_OK=${UP_OK}, BACKEND_READY=${BACKEND_READY}, FRONTEND_READY=${FRONTEND_READY})!"
+              docker compose logs --tail=100 backend frontend || true
+
+              if [ -n "$PREVIOUS_BACKEND_IMAGE" ] && [ -n "$PREVIOUS_FRONTEND_IMAGE" ] && \
+                 { [ "$PREVIOUS_BACKEND_IMAGE" != "$BACKEND_IMAGE" ] || [ "$PREVIOUS_FRONTEND_IMAGE" != "$FRONTEND_IMAGE" ]; }; then
+                echo "Iniciando rollback para imagens anteriores:"
+                echo "  BACKEND_IMAGE=${PREVIOUS_BACKEND_IMAGE}"
+                echo "  FRONTEND_IMAGE=${PREVIOUS_FRONTEND_IMAGE}"
+                export BACKEND_IMAGE="$PREVIOUS_BACKEND_IMAGE"
+                export FRONTEND_IMAGE="$PREVIOUS_FRONTEND_IMAGE"
+                docker compose pull backend frontend || true
+                docker compose up -d --no-build --remove-orphans || true
+              fi
+              exit 1
+            fi
+
+            echo "$BACKEND_IMAGE" > .last_deployed_backend_image
+            echo "$FRONTEND_IMAGE" > .last_deployed_frontend_image
+            echo "Deploy concluído e validado com sucesso!"
+            echo "  Backend:  http://${REMOTE_SERVER_IP}:${BACKEND_PORT_VAL}/actuator/health"
+            echo "  Frontend: http://${REMOTE_SERVER_IP}:${FRONTEND_PORT_VAL}"
