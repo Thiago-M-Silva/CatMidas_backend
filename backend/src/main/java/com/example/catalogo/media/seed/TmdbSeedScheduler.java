@@ -1,7 +1,8 @@
-package com.example.catalogo.media.tmdb;
+package com.example.catalogo.media.seed;
 
 import com.example.catalogo.media.movie.MovieService;
 import com.example.catalogo.media.series.SeriesService;
+import com.example.catalogo.shared.tmdb.TmdbClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

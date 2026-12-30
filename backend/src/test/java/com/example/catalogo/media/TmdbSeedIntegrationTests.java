@@ -7,8 +7,8 @@ import com.example.catalogo.media.movie.MovieService;
 import com.example.catalogo.media.series.Episode;
 import com.example.catalogo.media.series.Series;
 import com.example.catalogo.media.series.SeriesService;
-import com.example.catalogo.media.tmdb.TmdbClient;
-import com.example.catalogo.media.tmdb.TmdbSeedScheduler;
+import com.example.catalogo.media.seed.TmdbSeedScheduler;
+import com.example.catalogo.shared.tmdb.TmdbClient;
 import com.example.catalogo.storage.media.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -64,14 +64,26 @@ class TmdbSeedIntegrationTests {
     @Autowired
     private MediaGenreRepository mediaGenreRepository;
 
+    @Autowired
+    private MediaPersonRepository mediaPersonRepository;
+
+    @Autowired
+    private BookRepository bookRepository;
+
+    @Autowired
+    private PersonRepository personRepository;
+
     @BeforeEach
     void setUp() {
         mediaGenreRepository.deleteAll();
+        mediaPersonRepository.deleteAll();
         episodeRepository.deleteAll();
         movieRepository.deleteAll();
         seriesRepository.deleteAll();
+        bookRepository.deleteAll();
         mediaItemRepository.deleteAll();
         genreRepository.deleteAll();
+        personRepository.deleteAll();
     }
 
     @Test

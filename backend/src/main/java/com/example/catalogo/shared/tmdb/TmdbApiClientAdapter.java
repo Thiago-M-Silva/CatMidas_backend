@@ -1,4 +1,4 @@
-package com.example.catalogo.media.tmdb;
+package com.example.catalogo.shared.tmdb;
 
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;

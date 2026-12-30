@@ -1,9 +1,9 @@
-package com.example.catalogo.media.tmdb;
+package com.example.catalogo.shared.googlebooks;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@EnableConfigurationProperties(TmdbProperties.class)
-public class TmdbConfiguration {
+@EnableConfigurationProperties(GoogleBooksProperties.class)
+public class GoogleBooksConfiguration {
 }

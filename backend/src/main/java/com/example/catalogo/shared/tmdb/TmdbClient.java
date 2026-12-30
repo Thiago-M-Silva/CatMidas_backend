@@ -1,4 +1,4 @@
-package com.example.catalogo.media.tmdb;
+package com.example.catalogo.shared.tmdb;
 
 import uk.co.conoregan.themoviedbapi.model.core.Movie;
 import uk.co.conoregan.themoviedbapi.model.core.TvSeries;

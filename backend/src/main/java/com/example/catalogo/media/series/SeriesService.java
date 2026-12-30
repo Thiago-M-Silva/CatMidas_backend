@@ -2,9 +2,9 @@ package com.example.catalogo.media.series;
 
 import com.example.catalogo.media.item.MediaItem;
 import com.example.catalogo.media.item.MediaType;
-import com.example.catalogo.media.tmdb.TmdbClient;
-import com.example.catalogo.media.tmdb.TmdbMappingSupport;
-import com.example.catalogo.media.tmdb.TmdbProperties;
+import com.example.catalogo.shared.tmdb.TmdbClient;
+import com.example.catalogo.shared.tmdb.TmdbMappingSupport;
+import com.example.catalogo.shared.tmdb.TmdbProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
